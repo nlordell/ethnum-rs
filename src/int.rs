@@ -263,7 +263,8 @@ impl I256 {
     /// Cast to a primitive `f32`.
     #[inline]
     pub fn as_f32(self) -> f32 {
-        self.as_f64() as _
+        let sign = self.signum128() as f32;
+        self.unsigned_abs().as_f32() * sign
     }
 
     /// Cast to a primitive `f64`.
@@ -634,5 +635,23 @@ mod tests {
     #[allow(clippy::float_cmp)]
     fn converts_to_f64() {
         assert_eq!((-I256::from_words(1, 0)).as_f64(), -(2.0f64.powi(128)))
+    }
+
+    #[test]
+    #[allow(clippy::float_cmp)]
+    fn converts_to_f64_with_single_rounding() {
+        let x = -I256::from_words(1, (1 << 75) + 1);
+        assert_eq!(x.as_f64(), -(2.0f64.powi(128) + 2.0f64.powi(76)));
+        assert_eq!(I256::MIN.as_f64(), -(2.0f64.powi(255)));
+    }
+
+    #[test]
+    #[allow(clippy::float_cmp)]
+    fn converts_to_f32_with_single_rounding() {
+        // 2**24 + 1 + 2**-29 lies just above the midpoint between two adjacent
+        // `f32`s, scaled up by 2**40. Rounding to `f64` first drops the 2**-29,
+        // and the result then ties to even, rounding down to 2**64.
+        let x = -I256::from_words(0, (1 << 64) + (1 << 40) + (1 << 11));
+        assert_eq!(x.as_f32(), -(2.0f32.powi(64) + 2.0f32.powi(41)));
     }
 }
