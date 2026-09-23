@@ -269,11 +269,18 @@ impl U256 {
     /// Cast to a primitive `f64`.
     #[inline]
     pub fn as_f64(self) -> f64 {
-        // NOTE: Binary representation of 2**128. This is used because `powi` is
-        // neither `const` nor `no_std`.
-        const HI: u64 = 0x47f0000000000000;
-        let (hi, lo) = self.into_words();
-        (hi as f64) * f64::from_bits(HI) + (lo as f64)
+        if let (0, lo) = self.into_words() {
+            return lo as _;
+        }
+        // Keep the top 64 bits and fold the discarded bits into the lowest one,
+        // so that the conversion below rounds only once. That bit lies below the
+        // rounding position of an `f64`, so round-to-nearest-even is unaffected.
+        let shift = 192 - self.leading_zeros();
+        let sticky = (self.trailing_zeros() < shift) as u64;
+        let top = (self >> shift).as_u64() | sticky;
+        // NOTE: `2**shift` is built from its bits because `powi` is neither
+        // `const` nor `no_std`. Scaling by it is exact.
+        (top as f64) * f64::from_bits(((1023 + shift) as u64) << 52)
     }
 
     /// Performs integer and division and returns the quotient and the remainder as a tuple. This is faster than computing the quotient and remainder separately.
@@ -569,5 +576,19 @@ mod tests {
     #[allow(clippy::float_cmp)]
     fn converts_to_f64() {
         assert_eq!(U256::from_words(1, 0).as_f64(), 2.0f64.powi(128))
+    }
+
+    #[test]
+    #[allow(clippy::float_cmp)]
+    fn converts_to_f64_with_single_rounding() {
+        // 2**128 + 2**75 + 1 lies just above the midpoint between two adjacent
+        // `f64`s. Rounding the high and low halves separately loses the `+ 1`
+        // and rounds down to 2**128 (ties to even).
+        let x = U256::from_words(1, (1 << 75) + 1);
+        assert_eq!(x.as_f64(), 2.0f64.powi(128) + 2.0f64.powi(76));
+
+        assert_eq!(U256::MAX.as_f64(), 2.0f64.powi(256));
+        assert_eq!(U256::from_words(1 << 127, 0).as_f64(), 2.0f64.powi(255));
+        assert_eq!(U256::from_words(0, u128::MAX).as_f64(), 2.0f64.powi(128));
     }
 }
