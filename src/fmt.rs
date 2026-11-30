@@ -36,7 +36,7 @@ pub(crate) trait GenericRadix: Sized {
         // valid UTF-8
         let buf = unsafe {
             str::from_utf8_unchecked(slice::from_raw_parts(
-                &buf[0] as *const _ as *const u8,
+                buf.as_ptr() as *const u8,
                 buf.len(),
             ))
         };
@@ -91,7 +91,7 @@ pub(crate) fn fmt_u256(mut n: U256, is_nonnegative: bool, f: &mut fmt::Formatter
     // 2^256 is about 1*10^78, so 79 gives an extra byte of space
     let mut buf = [MaybeUninit::<u8>::uninit(); 79];
     let mut curr = buf.len() as isize;
-    let buf_ptr = &mut buf[0] as *mut _ as *mut u8;
+    let buf_ptr = buf.as_mut_ptr() as *mut u8;
     let lut_ptr = DEC_DIGITS_LUT.as_ptr();
 
     // SAFETY: Since `d1` and `d2` are always less than or equal to `198`, we
