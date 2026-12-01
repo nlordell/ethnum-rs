@@ -35,10 +35,7 @@ pub(crate) trait GenericRadix: Sized {
         // SAFETY: The only chars in `buf` are created by `Self::digit` which are assumed to be
         // valid UTF-8
         let buf = unsafe {
-            str::from_utf8_unchecked(slice::from_raw_parts(
-                buf.as_ptr() as *const u8,
-                buf.len(),
-            ))
+            str::from_utf8_unchecked(slice::from_raw_parts(buf.as_ptr() as *const u8, buf.len()))
         };
         f.pad_integral(is_nonnegative, Self::PREFIX, buf)
     }
